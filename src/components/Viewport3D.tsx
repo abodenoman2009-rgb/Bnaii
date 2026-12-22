@@ -83,6 +83,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
   const mountRef = useRef<HTMLDivElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
 
   // Store live props inside refs so the WebGL scene mounts ONCE without teardown
   const propsRef = useRef({
@@ -141,10 +142,17 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
     const width = Math.max(300, container.clientWidth);
     const height = Math.max(240, container.clientHeight);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
+    setWebglUnavailable(false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -951,12 +959,35 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
         className="pointer-events-none absolute top-0 left-0 z-10 rounded-md bg-slate-900/90 px-2.5 py-1 text-xs font-medium text-white font-mono tabular-nums whitespace-nowrap shadow-sm border border-slate-700"
       />
 
-      {contextLost && (
+      {webglUnavailable && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-white p-6 text-center">
+          <div className="max-w-sm space-y-2">
+            <p className="font-semibold text-base">
+              {settings.language === 'ar'
+                ? 'العرض ثلاثي الأبعاد غير متاح في هذا المتصفح'
+                : '3D WebGL view is unavailable'}
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              {settings.language === 'ar'
+                ? 'يمكنك المتابعة عبر تبويب المخطط ثنائي الأبعاد (2D Plan) أو الواجهات، أو تفعيل تسريع الرسوميات في المتصفح.'
+                : 'Switch to 2D Plan, Front, Side, or Section views in the toolbar above, or enable hardware acceleration in your browser.'}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {contextLost && !webglUnavailable && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/85 text-white p-6 text-center">
           <div className="max-w-sm">
-            <p className="font-semibold text-base">WebGL context interrupted</p>
+            <p className="font-semibold text-base">
+              {settings.language === 'ar'
+                ? 'تم إيقاف سياق WebGL مؤقتاً'
+                : 'WebGL context interrupted'}
+            </p>
             <p className="mt-2 text-sm text-slate-300">
-              Your project is safely saved locally. Restoring the 3D view automatically.
+              {settings.language === 'ar'
+                ? 'مشروعك محفوظ محلياً بأمان. جاري استعادة العرض ثلاثي الأبعاد تلقائياً.'
+                : 'Your project is safely saved locally. Restoring the 3D view automatically.'}
             </p>
           </div>
         </div>

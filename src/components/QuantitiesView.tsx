@@ -127,15 +127,15 @@ export function QuantitiesView({
             </h2>
             <div className="space-y-3">
               {([
-                ['currency', 'Currency', 'text'],
-                ['concretePerM3', `Concrete (${cur}/m³)`, 'number'],
-                ['blockPerUnit', `CMU Block (${cur}/pc)`, 'number'],
-                ['brickPerUnit', `Clay Brick (${cur}/pc)`, 'number'],
-                ['flooringPerM2', `Flooring (${cur}/m²)`, 'number'],
-                ['roofingPerM2', `Roofing (${cur}/m²)`, 'number'],
-                ['paintPerM2', `Paint / Plaster (${cur}/m²)`, 'number'],
-                ['steelRatioKgPerM3', 'Rebar Ratio (kg/m³)', 'number'],
-                ['rebarPerKg', `Rebar Price (${cur}/kg)`, 'number'],
+                ['currency', language === 'ar' ? 'العملة' : 'Currency', 'text'],
+                ['concretePerM3', language === 'ar' ? `الخرسانة (${cur}/م³)` : `Concrete (${cur}/m³)`, 'number'],
+                ['blockPerUnit', language === 'ar' ? `البلوك (${cur}/حبة)` : `CMU Block (${cur}/pc)`, 'number'],
+                ['brickPerUnit', language === 'ar' ? `الطوب (${cur}/حبة)` : `Clay Brick (${cur}/pc)`, 'number'],
+                ['flooringPerM2', language === 'ar' ? `الأرضيات (${cur}/م²)` : `Flooring (${cur}/m²)`, 'number'],
+                ['roofingPerM2', language === 'ar' ? `الأسقف (${cur}/م²)` : `Roofing (${cur}/m²)`, 'number'],
+                ['paintPerM2', language === 'ar' ? `الدهان/اللياسة (${cur}/م²)` : `Paint / Plaster (${cur}/m²)`, 'number'],
+                ['steelRatioKgPerM3', language === 'ar' ? 'نسبة الحديد (كجم/م³)' : 'Rebar Ratio (kg/m³)', 'number'],
+                ['rebarPerKg', language === 'ar' ? `سعر الحديد (${cur}/كجم)` : `Rebar Price (${cur}/kg)`, 'number'],
               ] as const).map(([key, label, inputType]) => (
                 <label key={key} className="flex items-center justify-between gap-3 text-xs">
                   <span className="text-slate-600 dark:text-slate-300">{label}</span>
@@ -189,11 +189,11 @@ export function QuantitiesView({
               </table>
             </div>
             <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-              <span>Columns: {report.columnCount}</span>
-              <span>Beams: {report.beamCount}</span>
-              <span>Doors: {report.doorCount}</span>
-              <span>Windows: {report.windowCount}</span>
-              <span>Stairs: {report.stairCount}</span>
+              <span>{language === 'ar' ? 'الأعمدة' : 'Columns'}: {report.columnCount}</span>
+              <span>{language === 'ar' ? 'الكمرات' : 'Beams'}: {report.beamCount}</span>
+              <span>{language === 'ar' ? 'الأبواب' : 'Doors'}: {report.doorCount}</span>
+              <span>{language === 'ar' ? 'النوافذ' : 'Windows'}: {report.windowCount}</span>
+              <span>{language === 'ar' ? 'السلالم' : 'Stairs'}: {report.stairCount}</span>
             </div>
           </div>
         </div>
