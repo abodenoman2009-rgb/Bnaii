@@ -159,7 +159,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl && propsRef.current.settings.showShadows;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.className = 'w-full h-full block touch-canvas';
     renderer.domElement.setAttribute('data-testid', 'viewport-3d-canvas');
     container.appendChild(renderer.domElement);

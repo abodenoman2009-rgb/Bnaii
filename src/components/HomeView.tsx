@@ -1,4 +1,5 @@
-import { ArrowRight, Box, Compass, FolderOpen, Layers, Plus } from 'lucide-react';
+import { useRef } from 'react';
+import { ArrowRight, Box, Compass, FolderOpen, Images, Layers, Plus } from 'lucide-react';
 import { getTranslations } from '../data/i18n';
 import { BUILDING_TEMPLATES } from '../engine/templates';
 import type { AppSection, Language, OperatingMode, Project } from '../types/studio';
@@ -14,6 +15,7 @@ interface HomeViewProps {
   onStartWizard: () => void;
   onOpenTemplate: (templateId: string) => void;
   onSetMode: (mode: OperatingMode) => void;
+  onPickGalleryFiles: (files: File[]) => void;
 }
 
 export function HomeView({
@@ -26,11 +28,28 @@ export function HomeView({
   onStartWizard,
   onOpenTemplate,
   onSetMode,
+  onPickGalleryFiles,
 }: HomeViewProps) {
   const t = getTranslations(language);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   return (
     <main className="h-full overflow-y-auto studio-scroll bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* Native photo gallery picker opened synchronously on tap — NO capture attribute */}
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/jpeg,image/jpg,image/png,image/webp"
+        multiple
+        data-testid="home-gallery-input"
+        aria-label={t.blueprint.importGalleryBtn}
+        onChange={(e) => {
+          const picked = e.target.files ? Array.from(e.target.files) : [];
+          e.target.value = '';
+          if (picked.length > 0) onPickGalleryFiles(picked);
+        }}
+        className="sr-only"
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
         {/* Hero Band */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -57,8 +76,17 @@ export function HomeView({
               </button>
               <button
                 type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                data-testid="home-import-gallery-btn"
+                className="min-h-11 px-5 py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shadow-sm"
+              >
+                <Images className="w-4 h-4 shrink-0" />
+                <span>{t.blueprint.importGalleryBtn}</span>
+              </button>
+              <button
+                type="button"
                 onClick={onStartWizard}
-                className="min-h-11 px-5 py-2.5 rounded-md bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-medium flex items-center gap-2 transition-colors whitespace-nowrap"
+                className="min-h-11 px-4 py-2.5 rounded-md bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-medium flex items-center gap-2 transition-colors whitespace-nowrap"
               >
                 <Compass className="w-4 h-4 shrink-0" />
                 <span>{t.home.startWizard}</span>

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { jsPDF } from 'jspdf';
@@ -92,6 +93,25 @@ export function exportElementsToOBJ(elements: BuildingElement[], projectName: st
   triggerDownload(new Blob([objText], { type: 'text/plain' }), `${safeName}.obj`);
   disposeGroupGeometries(group);
   matLib.dispose();
+}
+
+export function exportElementsToSTL(elements: BuildingElement[], projectName: string): void {
+  const { group, matLib } = buildExportScene(elements);
+  const exporter = new STLExporter();
+  const stlBuffer = exporter.parse(group, { binary: true });
+  const safeName = projectName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'building';
+  triggerDownload(new Blob([stlBuffer], { type: 'model/stl' }), `${safeName}.stl`);
+  disposeGroupGeometries(group);
+  matLib.dispose();
+}
+
+export function downloadBlueprintAsset(dataUrl: string, filename: string): void {
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
 }
 
 /**

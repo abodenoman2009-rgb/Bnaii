@@ -5,10 +5,12 @@ import {
   Download,
   FileText,
   Grid3x3,
+  Images,
   Magnet,
   PanelLeft,
   Upload,
 } from 'lucide-react';
+import { BlueprintImportView } from './components/BlueprintImportView';
 import { ConfirmModal } from './components/ConfirmModal';
 import { EditorBottomDock } from './components/EditorBottomDock';
 import { EditorSidebar, type SidebarTab } from './components/EditorSidebar';
@@ -27,9 +29,11 @@ import { Viewport3D, type Viewport3DHandle } from './components/Viewport3D';
 import { DEFAULT_PRICES, getComponentSpec } from './data/catalog';
 import { getTranslations } from './data/i18n';
 import {
+  downloadBlueprintAsset,
   exportElementsToGLB,
   exportElementsToGLTF,
   exportElementsToOBJ,
+  exportElementsToSTL,
   exportFloorPlanPDF,
   importModelFileToElements,
 } from './engine/exporters';
@@ -42,6 +46,7 @@ import {
   redoHistory,
   undoHistory,
 } from './engine/geometryMath';
+import { syncBlueprintIntoElements } from './engine/blueprintAnalyzer';
 import { calculateQuantities } from './engine/quantities';
 import { getTemplateById } from './engine/templates';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -58,10 +63,13 @@ import {
 } from './utils/storage';
 import type {
   AppSection,
+  BlueprintAsset,
+  BlueprintFloorPlan,
   BuildingElement,
   CameraPreset,
   ElementType,
   FloorLevel,
+  LandConfig,
   MaterialId,
   MaterialPrices,
   Project,
@@ -125,6 +133,7 @@ export default function App() {
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [pendingBlueprintFiles, setPendingBlueprintFiles] = useState<File[] | null>(null);
 
   const viewportRef = useRef<Viewport3DHandle | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
@@ -630,6 +639,73 @@ export default function App() {
     showToast(language === 'ar' ? 'تمت إعادة ضبط المشاريع' : 'Demo projects restored');
   };
 
+  const handleCreateProjectFromBlueprint = (payload: {
+    name: string;
+    elements: BuildingElement[];
+    land: LandConfig;
+    floors: FloorLevel[];
+    blueprintAsset: BlueprintAsset;
+    blueprintPlans: BlueprintFloorPlan[];
+  }) => {
+    const proj: Project = {
+      id: makeId('proj'),
+      name: payload.name,
+      description:
+        language === 'ar'
+          ? `مبنى مستورد من مخطط: ${payload.blueprintAsset.name}`
+          : `Building generated from blueprint: ${payload.blueprintAsset.name}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      land: payload.land,
+      floors: payload.floors,
+      elements: payload.elements,
+      prices: { ...DEFAULT_PRICES },
+      versions: [],
+      blueprints: [payload.blueprintAsset],
+      blueprintPlans: payload.blueprintPlans,
+    };
+    const nextList = [proj, ...projects];
+    setProjects(nextList);
+    openProject(proj.id, nextList);
+    showToast(t.blueprint.convertedToast);
+  };
+
+  const handleAddBlueprintToCurrent = (payload: {
+    elements: BuildingElement[];
+    blueprintAsset: BlueprintAsset;
+    blueprintPlans: BlueprintFloorPlan[];
+    syncSourceId?: string;
+  }) => {
+    const nextElements = payload.syncSourceId
+      ? syncBlueprintIntoElements(history.present.elements, payload.elements, payload.syncSourceId)
+      : [...history.present.elements, ...payload.elements];
+
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id !== activeProjectId) return p;
+        const keptBlueprints = payload.syncSourceId
+          ? (p.blueprints || []).filter((b) => b.id !== payload.syncSourceId)
+          : p.blueprints || [];
+        const keptPlans = payload.syncSourceId
+          ? (p.blueprintPlans || []).filter((pl) => pl.blueprintId !== payload.syncSourceId)
+          : p.blueprintPlans || [];
+        return {
+          ...p,
+          blueprints: [payload.blueprintAsset, ...keptBlueprints],
+          blueprintPlans: [...payload.blueprintPlans, ...keptPlans],
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+    );
+    commitScene(
+      { ...history.present, elements: nextElements },
+      true,
+      `Blueprint: ${payload.blueprintAsset.name}`,
+    );
+    setSection('editor');
+    showToast(t.blueprint.convertedToast);
+  };
+
   return (
     <div className="h-full w-full flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <HeaderNav
@@ -659,6 +735,22 @@ export default function App() {
             }}
             onOpenTemplate={handleOpenTemplate}
             onSetMode={(mode) => setSettings((s) => ({ ...s, mode }))}
+            onPickGalleryFiles={(files) => {
+              setPendingBlueprintFiles(files);
+              setSection('blueprint');
+            }}
+          />
+        )}
+
+        {section === 'blueprint' && (
+          <BlueprintImportView
+            language={settings.language}
+            units={settings.units}
+            currentProject={activeProject}
+            initialFiles={pendingBlueprintFiles}
+            onConsumedInitialFiles={() => setPendingBlueprintFiles(null)}
+            onCreateProjectFromBlueprint={handleCreateProjectFromBlueprint}
+            onAddBlueprintToCurrent={handleAddBlueprintToCurrent}
           />
         )}
 
@@ -841,6 +933,16 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setSection('blueprint')}
+                  title={t.blueprint.importGalleryBtn}
+                  aria-label={t.blueprint.importGalleryBtn}
+                  className="min-h-8 px-2.5 rounded-md border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-xs font-medium flex items-center gap-1 whitespace-nowrap"
+                >
+                  <Images className="w-3.5 h-3.5" />
+                  <span className="hidden lg:inline">{t.blueprint.navShort}</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setWizardOpen((v) => !v)}
                   className={`min-h-8 px-2.5 rounded-md border text-xs font-medium flex items-center gap-1 whitespace-nowrap ${
                     wizardOpen
@@ -902,6 +1004,38 @@ export default function App() {
                         <Download className="w-3.5 h-3.5" />
                         <span>{t.editor.exportOBJ}</span>
                       </button>
+                      <button
+                        type="button"
+                        data-testid="export-stl-btn"
+                        onClick={() => {
+                          setExportMenuOpen(false);
+                          exportElementsToSTL(history.present.elements, activeProject.name);
+                          showToast('STL exported');
+                        }}
+                        className="w-full px-3 py-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>{t.blueprint.exportStl}</span>
+                      </button>
+                      {(activeProject.blueprintPlans?.length || activeProject.blueprints?.length) ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExportMenuOpen(false);
+                            const plan = activeProject.blueprintPlans?.[0];
+                            const asset = activeProject.blueprints?.[0];
+                            const url = plan?.originalDataUrl || asset?.originalDataUrl || asset?.dataUrl;
+                            if (url) {
+                              downloadBlueprintAsset(url, `${(plan?.name || asset?.name || 'blueprint').replace(/\s+/g, '_')}.png`);
+                              showToast(t.blueprint.downloadOriginal);
+                            }
+                          }}
+                          className="w-full px-3 py-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>{t.blueprint.downloadOriginal}</span>
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => {
@@ -1096,7 +1230,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 rounded-md bg-slate-900 dark:bg-slate-800 text-white px-4 py-2 text-xs font-medium shadow-lg border border-slate-700"
+          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 rounded-md bg-slate-900 dark:bg-slate-800 text-white px-4 py-2 text-xs font-medium shadow-lg border border-slate-700 whitespace-nowrap"
         >
           {toast}
         </div>

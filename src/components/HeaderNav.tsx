@@ -16,6 +16,7 @@ interface HeaderNavProps {
 const PRIMARY_NAV: AppSection[] = [
   'home',
   'editor',
+  'blueprint',
   'templates',
   'components',
   'materials',
@@ -39,6 +40,7 @@ export function HeaderNav({
     home: t.nav.home,
     new_project: t.nav.newProject,
     editor: t.nav.editor,
+    blueprint: t.blueprint.navShort,
     components: t.nav.components,
     templates: t.nav.templates,
     materials: t.nav.materials,
@@ -70,7 +72,7 @@ export function HeaderNav({
               key={item}
               type="button"
               onClick={() => onNavigate(item)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-slate-900 dark:bg-blue-600 text-white'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
@@ -157,7 +159,7 @@ export function HeaderNav({
                       : 'text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700'
                   }`}
                 >
-                  {labelMap[item]}
+                  {item === 'blueprint' ? t.nav.blueprint : labelMap[item]}
                 </button>
               );
             })}

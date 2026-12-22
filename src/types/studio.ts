@@ -7,6 +7,7 @@ export type AppSection =
   | 'home'
   | 'new_project'
   | 'editor'
+  | 'blueprint'
   | 'components'
   | 'templates'
   | 'materials'
@@ -212,6 +213,199 @@ export interface Project {
   elements: BuildingElement[];
   prices: MaterialPrices;
   versions?: ProjectSnapshotVersion[];
+  blueprints?: BlueprintAsset[];
+  blueprintPlans?: BlueprintFloorPlan[];
+}
+
+export type BlueprintScaleUnit = 'mm' | 'cm' | 'm' | 'ft';
+export type BlueprintWallKind = 'external_wall' | 'internal_wall' | 'structural_wall';
+export type BlueprintOpeningKind = 'single_door' | 'double_door' | 'sliding_door' | 'window_standard' | 'window_panoramic';
+export type BlueprintDoorSwing = 'in_left' | 'in_right' | 'out_left' | 'out_right';
+
+export interface BlueprintAsset {
+  id: string;
+  name: string;
+  sourceType: 'image' | 'pdf';
+  dataUrl: string;
+  originalDataUrl?: string;
+  width: number;
+  height: number;
+  floorIndex: number;
+  addedAt: string;
+  metersPerPixel?: number;
+  scaleUnit?: BlueprintScaleUnit;
+}
+
+export interface BlueprintWallSegment {
+  id: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  thicknessPx: number;
+  orientation: 'h' | 'v' | 'diag';
+  kind: BlueprintWallKind;
+  confidence?: number; // 0..1
+  source?: 'auto' | 'double_line' | 'diagonal' | 'manual';
+  /** Optional explicit thickness override in meters */
+  thicknessMetersOverride?: number;
+}
+
+export interface BlueprintOpening {
+  id: string;
+  x: number;
+  y: number;
+  widthPx: number;
+  orientation: 'h' | 'v' | 'diag';
+  angleRad?: number;
+  kind: BlueprintOpeningKind;
+  swing?: BlueprintDoorSwing;
+  sillHeightM?: number;
+  openingHeightM?: number;
+  wallId?: string;
+  confidence?: number;
+  source?: 'auto' | 'manual';
+}
+
+export interface BlueprintColumn {
+  id: string;
+  x: number;
+  y: number;
+  widthPx: number;
+  heightPx: number;
+  shape: 'rect' | 'round';
+  confidence?: number;
+  source?: 'auto' | 'manual';
+}
+
+export interface BlueprintStair {
+  id: string;
+  x: number;
+  y: number;
+  widthPx: number;
+  heightPx: number;
+  orientation: 'h' | 'v';
+  stepsEstimate: number;
+  confidence?: number;
+  source?: 'auto' | 'manual';
+}
+
+export type BlueprintRoomKind =
+  | 'room'
+  | 'living'
+  | 'majlis'
+  | 'bedroom'
+  | 'kitchen'
+  | 'bathroom'
+  | 'corridor'
+  | 'entrance'
+  | 'stair_hall'
+  | 'storage';
+
+export interface BlueprintRoom {
+  id: string;
+  label: string;
+  kind?: BlueprintRoomKind;
+  x: number;
+  y: number;
+  widthPx: number;
+  heightPx: number;
+  areaPx: number;
+  /** Simplified contour polygon in image pixel coordinates */
+  polygon?: Array<{ x: number; y: number }>;
+}
+
+export interface BlueprintDimensionAnnotation {
+  id: string;
+  text: string;
+  valueMeters: number;
+  unit: BlueprintScaleUnit;
+  x: number;
+  y: number;
+  widthPx?: number;
+  orientation?: 'h' | 'v';
+}
+
+export interface BlueprintQualityMetrics {
+  sharpness: number; // 0..100
+  contrast: number;  // 0..100
+  noiseLevel: number; // 0..100 (higher = noisier)
+  resolutionOk: boolean;
+  isBlurry: boolean;
+  isLowContrast: boolean;
+  isInverted: boolean;
+  detectedSkewDeg: number;
+  hasUnevenLighting: boolean;
+}
+
+export type BlueprintIssueSeverity = 'error' | 'warning' | 'info';
+export type BlueprintIssueCode =
+  | 'uncalibrated_scale'
+  | 'unconnected_endpoint'
+  | 'overlapping_walls'
+  | 'short_wall_fragment'
+  | 'opening_outside_wall'
+  | 'angle_off_axis'
+  | 'missing_exterior_closure'
+  | 'thickness_outlier'
+  | 'column_outside_footprint'
+  | 'blurry_or_low_contrast'
+  | 'scale_dimension_mismatch'
+  | 'no_walls_detected';
+
+export interface BlueprintValidationIssue {
+  id: string;
+  code: BlueprintIssueCode;
+  severity: BlueprintIssueSeverity;
+  x?: number;
+  y?: number;
+  featureId?: string;
+  detail: string;
+}
+
+export interface BlueprintScaleCalibration {
+  calibrated: boolean;
+  metersPerPixel: number;
+  unit: BlueprintScaleUnit;
+  p1?: { x: number; y: number };
+  p2?: { x: number; y: number };
+  realDistance?: number;
+  overrideAccepted?: boolean;
+}
+
+export interface BlueprintAnalysisResult {
+  walls: BlueprintWallSegment[];
+  openings: BlueprintOpening[];
+  columns: BlueprintColumn[];
+  stairs: BlueprintStair[];
+  rooms: BlueprintRoom[];
+  dimensions: BlueprintDimensionAnnotation[];
+  boundsPx: { x: number; y: number; width: number; height: number };
+  thresholdUsed: number;
+  imageWidth: number;
+  imageHeight: number;
+  medianWallThicknessPx?: number;
+  filteredNoiseLines?: number;
+  quality?: BlueprintQualityMetrics;
+  validationIssues?: BlueprintValidationIssue[];
+}
+
+export interface BlueprintFloorPlan {
+  id: string;
+  blueprintId: string;
+  name: string;
+  floorIndex: number;
+  floorHeightM: number;
+  offsetX: number; // meters relative to project origin for multi-floor alignment
+  offsetZ: number;
+  analysis: BlueprintAnalysisResult;
+  calibration: BlueprintScaleCalibration;
+  includeSlab: boolean;
+  includeFoundations: boolean;
+  includeCeiling?: boolean;
+  originalDataUrl: string;
+  enhancedDataUrl?: string;
+  confirmedAt: string;
 }
 
 export interface StudioSettings {
